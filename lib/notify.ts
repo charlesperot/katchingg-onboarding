@@ -18,7 +18,8 @@ export async function notifySlack(o: Onboarding, kind: "new" | "update") {
     `*${kind === "new" ? "🆕 Nouvel onboarding" : "✏️ Onboarding mis à jour"} : ${d.brandName}* — ${d.contactName} (${d.contactEmail})`,
     `• *Shopify* : ${d.shopifyLater ? "plus tard" : `${d.shopifyDomain} · code \`${d.shopifyCollabCode}\``}`,
     `• *Google Ads* : ${gads}${auto}`,
-    `• *ROAS breakeven* : ${d.roasUnknown ? "inconnu" : `${d.roasBreakeven} (${(d.roasBasis ?? "ttc").toUpperCase()})`}`,
+    `• *Facturation* : ${d.billingCompany} — ${d.billingCity}, ${countryLabel(d.billingCountry, d.billingCountryOther)} · ${d.billingEmail}${d.billingVatNumber ? ` · TVA ${d.billingVatNumber}` : ""}`,
+    `• *ROAS* : ${d.roasUnknown ? "inconnu" : `breakeven ${d.roasBreakeven ?? "—"} · cible ${d.roasTarget ?? "—"}`}`,
     `• *Créas* : ${d.creativesNone ? "aucune pour l'instant" : d.creativeLinks.map((l) => l.url).join(" · ")}`,
     appUrl ? `<${appUrl}/admin#${o.id}|Ouvrir dans le dashboard>` : "",
   ].filter(Boolean);

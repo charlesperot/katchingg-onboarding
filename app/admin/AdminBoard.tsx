@@ -13,12 +13,13 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   error: "Erreur",
 };
 const TASK_LABEL: Record<TaskKey, string> = {
+  billing: "Facturation",
   shopify: "Shopify",
   googleAds: "Google Ads",
   roas: "ROAS",
   creatives: "Créas",
 };
-const TASKS: TaskKey[] = ["shopify", "googleAds", "roas", "creatives"];
+const TASKS: TaskKey[] = ["billing", "shopify", "googleAds", "roas", "creatives"];
 
 type Filter = "all" | "agency" | "client" | "done";
 
@@ -135,13 +136,32 @@ export default function AdminBoard({ initial, googleAdsApi, mccId }: { initial: 
               </div>
               <div className="client-pills">
                 {TASKS.map((t) => (
-                  <span key={t} className={`status ${o.tasks[t]}`} title={STATUS_LABEL[o.tasks[t]]}>{TASK_LABEL[t]}</span>
+                  <span key={t} className={`status ${o.tasks[t] ?? "todo"}`} title={STATUS_LABEL[o.tasks[t] ?? "todo"]}>{TASK_LABEL[t]}</span>
                 ))}
               </div>
             </div>
 
             {isOpen && (
               <div className="client-body">
+                {/* Facturation */}
+                <Task title="Facturation" status={o.tasks.billing ?? "todo"} onStatus={(s) => setTask(o.id, "billing", s)}>
+                  <div className="flex">
+                    <Copy v={d.billingCompany} />
+                    {d.billingVatNumber ? <>TVA <Copy v={d.billingVatNumber} /></> : <span className="small muted">pas de n° TVA</span>}
+                    {d.billingRegistrationNumber ? <Copy v={d.billingRegistrationNumber} /> : null}
+                  </div>
+                  <div className="mt-8">
+                    {d.billingAddress}, {d.billingPostalCode} {d.billingCity}, {countryLabel(d.billingCountry, d.billingCountryOther)}
+                  </div>
+                  <div className="mt-8">
+                    Factures à <Copy v={d.billingEmail} />
+                    {d.billingContactName ? ` (${d.billingContactName})` : ""}
+                  </div>
+                  <ol>
+                    <li>Créer la fiche client dans l'outil de facturation</li>
+                  </ol>
+                </Task>
+
                 {/* Shopify */}
                 <Task title="Shopify" status={o.tasks.shopify} onStatus={(s) => setTask(o.id, "shopify", s)}>
                   {d.shopifyLater ? (
@@ -205,20 +225,14 @@ export default function AdminBoard({ initial, googleAdsApi, mccId }: { initial: 
                 </Task>
 
                 {/* ROAS */}
-                <Task title="ROAS breakeven" status={o.tasks.roas} onStatus={(s) => setTask(o.id, "roas", s)}>
+                <Task title="ROAS" status={o.tasks.roas} onStatus={(s) => setTask(o.id, "roas", s)}>
                   {d.roasUnknown ? (
                     <span className="muted">Inconnu — à définir au kick-off.</span>
                   ) : (
                     <>
-                      <strong style={{ fontSize: 20 }}>{d.roasBreakeven}×</strong> {d.roasBasis === "ht" ? "HT" : "TTC"}
-                      {d.roasFromCalculator && d.roasCalc ? (
-                        <div className="small muted mt-8">
-                          Calculé : panier {d.roasCalc.aovTtc} € TTC · TVA {d.roasCalc.vatRate} % · produits {d.roasCalc.cogs} € · livraison{" "}
-                          {d.roasCalc.shipping} € · frais {d.roasCalc.paymentFeesPct} % · autres {d.roasCalc.otherCosts} €
-                        </div>
-                      ) : (
-                        <div className="small muted">Saisi directement par le client</div>
-                      )}
+                      Breakeven <strong style={{ fontSize: 20 }}>{d.roasBreakeven ?? "—"}×</strong>
+                      <span className="muted"> · </span>
+                      Cible <strong style={{ fontSize: 20 }}>{d.roasTarget ? `${d.roasTarget}×` : "—"}</strong>
                     </>
                   )}
                 </Task>

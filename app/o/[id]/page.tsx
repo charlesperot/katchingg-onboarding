@@ -14,6 +14,16 @@ function buildItems(o: Onboarding): Item[] {
   const d = o.data;
   const items: Item[] = [];
 
+  items.push({
+    state: "done",
+    title: "Facturation : infos reçues",
+    body: (
+      <>
+        Nos factures seront adressées à {d.billingCompany} et envoyées à {d.billingEmail}.
+      </>
+    ),
+  });
+
   // Shopify
   if (d.shopifyLater) {
     items.push({
@@ -83,8 +93,10 @@ function buildItems(o: Onboarding): Item[] {
 
   items.push({
     state: d.roasUnknown ? "pending" : "done",
-    title: d.roasUnknown ? "ROAS breakeven : on le définit ensemble" : `ROAS breakeven : ${d.roasBreakeven}× (${d.roasBasis === "ht" ? "HT" : "TTC"})`,
-    body: d.roasUnknown ? <>On en parle au kick-off.</> : <>Noté, c'est notre seuil de rentabilité.</>,
+    title: d.roasUnknown
+      ? "ROAS : on le définit ensemble"
+      : `ROAS : breakeven ${d.roasBreakeven}×${d.roasTarget ? ` · cible ${d.roasTarget}×` : ""}`,
+    body: d.roasUnknown ? <>On en parle au kick-off.</> : <>Noté, ce sont nos repères de pilotage.</>,
   });
 
   items.push({

@@ -28,18 +28,21 @@ export interface OnboardingData {
   googleAdsBillingCompany?: string;
   googleAdsAdminEmail?: string;
 
+  // Société & facturation (à qui on envoie nos factures)
+  billingCompany: string;
+  billingAddress: string;
+  billingPostalCode: string;
+  billingCity: string;
+  billingCountry: string; // code ISO ou OTHER
+  billingCountryOther?: string;
+  billingVatNumber?: string;
+  billingRegistrationNumber?: string; // SIREN / SIRET / n° d'immatriculation
+  billingEmail: string;
+  billingContactName?: string;
+
   // Rentabilité
   roasBreakeven?: number;
-  roasBasis?: "ttc" | "ht";
-  roasFromCalculator?: boolean;
-  roasCalc?: {
-    aovTtc: number;
-    vatRate: number;
-    cogs: number;
-    shipping: number;
-    paymentFeesPct: number;
-    otherCosts: number;
-  };
+  roasTarget?: number;
   roasUnknown?: boolean;
 
   // Créas
@@ -64,6 +67,7 @@ export interface Onboarding {
   updatedAt: string;
   data: OnboardingData;
   tasks: {
+    billing: TaskStatus;
     shopify: TaskStatus;
     googleAds: TaskStatus;
     roas: TaskStatus;

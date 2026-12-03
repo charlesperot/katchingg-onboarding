@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { OnboardingData } from "@/lib/types";
 import {
-  computeBreakevenRoas,
   detectCreativeSource,
   normalizeGoogleAdsId,
   normalizeShopifyDomain,
+  normalizeVat,
   validateStep,
   type StepKey,
 } from "@/lib/validation";
@@ -16,9 +16,10 @@ import { COUNTRIES, CURRENCIES, countryLabel } from "@/lib/geo";
 const STEPS: { key: StepKey | "intro" | "recap"; label: string }[] = [
   { key: "intro", label: "Bienvenue" },
   { key: "contact", label: "Contact" },
+  { key: "billing", label: "Facturation" },
   { key: "shopify", label: "Shopify" },
   { key: "googleAds", label: "Google Ads" },
-  { key: "roas", label: "Rentabilité" },
+  { key: "roas", label: "ROAS" },
   { key: "creatives", label: "Créas" },
   { key: "recap", label: "Récap" },
 ];
@@ -40,11 +41,19 @@ const EMPTY: OnboardingData = {
   googleAdsTimezone: "",
   googleAdsBillingCompany: "",
   googleAdsAdminEmail: "",
+  billingCompany: "",
+  billingAddress: "",
+  billingPostalCode: "",
+  billingCity: "",
+  billingCountry: "",
+  billingCountryOther: "",
+  billingVatNumber: "",
+  billingRegistrationNumber: "",
+  billingEmail: "",
+  billingContactName: "",
   roasBreakeven: undefined,
-  roasBasis: "ttc",
+  roasTarget: undefined,
   roasUnknown: false,
-  roasFromCalculator: false,
-  roasCalc: { aovTtc: 0, vatRate: 20, cogs: 0, shipping: 0, paymentFeesPct: 2, otherCosts: 0 },
   creativeLinks: [{ url: "" }],
   creativesNone: false,
   creativesShared: false,
@@ -67,7 +76,6 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [showCalc, setShowCalc] = useState(!!resume?.data.roasFromCalculator);
   const loaded = useRef(false);
 
   // Brouillon local : le client peut fermer l'onglet et revenir plus tard.
@@ -81,7 +89,6 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
         setD({ ...EMPTY, ...draft.data });
         setStep(draft.step ?? 0);
         setMaxStep(draft.maxStep ?? 0);
-        if (draft.data?.roasFromCalculator) setShowCalc(true);
       }
     } catch {}
   }, [resume]);
@@ -128,16 +135,6 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
       next();
     }
   };
-
-  const calc = d.roasCalc ?? EMPTY.roasCalc!;
-  const calcResult = useMemo(() => computeBreakevenRoas(calc), [calc]);
-
-  // Garde le ROAS synchronisé avec le calculateur s'il est ouvert
-  useEffect(() => {
-    if (!showCalc) return;
-    const r = d.roasBasis === "ht" ? calcResult.roasHt : calcResult.roasTtc;
-    setD((p) => ({ ...p, roasBreakeven: r ? Math.round(r * 100) / 100 : undefined, roasFromCalculator: true }));
-  }, [showCalc, calcResult, d.roasBasis]);
 
   const submit = async () => {
     setSubmitting(true);
@@ -209,7 +206,10 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
                 <li>
                   Votre <strong>numéro de compte Google Ads</strong> si vous en avez un
                 </li>
-                <li>Une idée de vos marges (sinon on vous aide à calculer le ROAS breakeven)</li>
+                <li>
+                  Les infos de <strong>facturation</strong> de votre société (raison sociale, adresse, n° de TVA)
+                </li>
+                <li>Votre ROAS breakeven et votre ROAS cible si vous les connaissez</li>
                 <li>Le lien vers vos créas (Drive, Frame.io, Dropbox…)</li>
               </ul>
             </div>
@@ -258,10 +258,105 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
           </>
         )}
 
+        {/* ------------------------------------------------ FACTURATION */}
+        {current === "billing" && (
+          <>
+            <div className="eyebrow">Étape 2</div>
+            <h2 className="title">Société & facturation</h2>
+            <p className="subtitle">À qui adresse-t-on nos factures ?</p>
+            <div className="field">
+              <label className="label" htmlFor="billingCompany">Raison sociale</label>
+              <input id="billingCompany" className={cls("input", "billingCompany")} value={d.billingCompany} autoFocus
+                onChange={(e) => set("billingCompany", e.target.value)} placeholder="Ex : Maison Lumière SAS" autoComplete="organization" />
+              {err("billingCompany")}
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="billingAddress">Adresse</label>
+              <input id="billingAddress" className={cls("input", "billingAddress")} value={d.billingAddress}
+                onChange={(e) => set("billingAddress", e.target.value)} placeholder="12 rue de la Paix" autoComplete="street-address" />
+              {err("billingAddress")}
+            </div>
+            <div className="row-3">
+              <div className="field">
+                <label className="label" htmlFor="billingPostalCode">Code postal</label>
+                <input id="billingPostalCode" className={cls("input", "billingPostalCode")} value={d.billingPostalCode}
+                  onChange={(e) => set("billingPostalCode", e.target.value)} autoComplete="postal-code" />
+                {err("billingPostalCode")}
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="billingCity">Ville</label>
+                <input id="billingCity" className={cls("input", "billingCity")} value={d.billingCity}
+                  onChange={(e) => set("billingCity", e.target.value)} autoComplete="address-level2" />
+                {err("billingCity")}
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="billingCountry">Pays</label>
+                <select id="billingCountry" className={cls("select", "billingCountry")} value={d.billingCountry}
+                  onChange={(e) => set("billingCountry", e.target.value)}>
+                  <option value="">Choisir…</option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.label}</option>
+                  ))}
+                </select>
+                {err("billingCountry")}
+              </div>
+            </div>
+            {d.billingCountry === "OTHER" && (
+              <div className="field">
+                <label className="label" htmlFor="billingCountryOther">Quel pays ?</label>
+                <input id="billingCountryOther" className={cls("input", "billingCountryOther")} value={d.billingCountryOther}
+                  onChange={(e) => set("billingCountryOther", e.target.value)} />
+                {err("billingCountryOther")}
+              </div>
+            )}
+            <div className="row">
+              <div className="field">
+                <label className="label" htmlFor="billingVatNumber">N° de TVA intracommunautaire</label>
+                <input id="billingVatNumber" className={cls("input", "billingVatNumber")} value={d.billingVatNumber}
+                  onChange={(e) => set("billingVatNumber", e.target.value)}
+                  onBlur={(e) => e.target.value && set("billingVatNumber", normalizeVat(e.target.value))}
+                  placeholder="FR12345678901" />
+                {err("billingVatNumber")}
+                {!d.billingVatNumber && d.billingCountry && d.billingCountry !== "FR" && (
+                  <div className="hint">Recommandé hors France, pour une facturation sans TVA (autoliquidation).</div>
+                )}
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="billingRegistrationNumber">
+                  SIREN / SIRET <span className="muted">(optionnel)</span>
+                </label>
+                <input id="billingRegistrationNumber" className="input" value={d.billingRegistrationNumber}
+                  onChange={(e) => set("billingRegistrationNumber", e.target.value)}
+                  placeholder={d.billingCountry && d.billingCountry !== "FR" ? "N° d'immatriculation" : "123 456 789 00012"} />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label className="label" htmlFor="billingEmail">Email d'envoi des factures</label>
+                <input id="billingEmail" type="email" className={cls("input", "billingEmail")} value={d.billingEmail}
+                  onChange={(e) => set("billingEmail", e.target.value)} placeholder="compta@votremarque.com" />
+                {err("billingEmail")}
+                {!d.billingEmail && d.contactEmail && (
+                  <button type="button" className="btn-link small mt-8" onClick={() => set("billingEmail", d.contactEmail)}>
+                    Utiliser {d.contactEmail}
+                  </button>
+                )}
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="billingContactName">
+                  Contact compta <span className="muted">(optionnel)</span>
+                </label>
+                <input id="billingContactName" className="input" value={d.billingContactName}
+                  onChange={(e) => set("billingContactName", e.target.value)} />
+              </div>
+            </div>
+          </>
+        )}
+
         {/* ------------------------------------------------ SHOPIFY */}
         {current === "shopify" && (
           <>
-            <div className="eyebrow">Étape 2</div>
+            <div className="eyebrow">Étape 3</div>
             <h2 className="title">Accès Shopify</h2>
             <p className="subtitle">
               On demande un accès <strong>collaborateur</strong> : ça ne prend pas de siège staff sur votre abonnement, et
@@ -310,7 +405,7 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
         {/* ------------------------------------------------ GOOGLE ADS */}
         {current === "googleAds" && (
           <>
-            <div className="eyebrow">Étape 3</div>
+            <div className="eyebrow">Étape 4</div>
             <h2 className="title">Google Ads</h2>
             <p className="subtitle">Vous avez déjà un compte Google Ads pour cette marque ?</p>
 
@@ -322,8 +417,19 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
               </button>
               <button type="button" className={`choice ${d.googleAdsHasAccount === "no" ? "selected" : ""}`}
                 onClick={() => {
-                  set("googleAdsHasAccount", "no");
-                  if (!d.googleAdsAdminEmail) set("googleAdsAdminEmail", d.contactEmail);
+                  const bc = COUNTRIES.find((c) => c.code === d.billingCountry);
+                  setD((p) => ({
+                    ...p,
+                    googleAdsHasAccount: "no",
+                    googleAdsAdminEmail: p.googleAdsAdminEmail || p.contactEmail,
+                    // Par défaut : la société facturée est celle qui paie les ads
+                    googleAdsBillingCompany: p.googleAdsBillingCompany || p.billingCompany,
+                    googleAdsCountry: p.googleAdsCountry || p.billingCountry,
+                    googleAdsCountryOther: p.googleAdsCountryOther || p.billingCountryOther,
+                    googleAdsCurrency: p.googleAdsCurrency || bc?.currency || "",
+                    googleAdsTimezone: p.googleAdsTimezone || bc?.timezones[0] || "",
+                  }));
+                  setErrors(({ googleAdsHasAccount: _, ...rest }) => rest);
                 }}>
                 <span className="choice-title">Non, pas encore</span>
                 <span className="choice-desc">On le crée pour vous, vous restez propriétaire</span>
@@ -364,8 +470,8 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
                   <strong>ne peuvent plus être modifiés</strong> après la création du compte.
                 </div>
                 <div className="field">
-                  <label className="label" htmlFor="billingCompany">Raison sociale de la société qui paie les ads</label>
-                  <input id="billingCompany" className={cls("input", "googleAdsBillingCompany")} value={d.googleAdsBillingCompany}
+                  <label className="label" htmlFor="gadsBillingCompany">Raison sociale de la société qui paie les ads</label>
+                  <input id="gadsBillingCompany" className={cls("input", "googleAdsBillingCompany")} value={d.googleAdsBillingCompany}
                     onChange={(e) => set("googleAdsBillingCompany", e.target.value)} placeholder="Ex : Maison Lumière SAS" />
                   {err("googleAdsBillingCompany")}
                 </div>
@@ -444,106 +550,52 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
         {/* ------------------------------------------------ ROAS */}
         {current === "roas" && (
           <>
-            <div className="eyebrow">Étape 4</div>
-            <h2 className="title">Votre ROAS breakeven</h2>
-            <p className="subtitle">
-              Le ROAS à partir duquel une vente pub couvre ses coûts (ni gain, ni perte). C'est notre garde-fou pour piloter
-              les enchères.
-            </p>
+            <div className="eyebrow">Étape 5</div>
+            <h2 className="title">Vos objectifs de ROAS</h2>
+            <p className="subtitle">Nos repères pour piloter les campagnes.</p>
 
             {!d.roasUnknown && (
-              <>
-                <div className="row">
-                  <div className="field">
-                    <label className="label" htmlFor="roas">ROAS breakeven</label>
-                    <div className="input-suffix">
-                      <input id="roas" type="number" step="0.01" min="0" className={cls("input big", "roasBreakeven")}
-                        value={d.roasBreakeven ?? ""} readOnly={showCalc} placeholder="2.5"
-                        onChange={(e) => {
-                          set("roasBreakeven", e.target.value === "" ? undefined : Number(e.target.value));
-                          set("roasFromCalculator", false);
-                        }} />
-                      <span className="suffix">×</span>
-                    </div>
-                    {err("roasBreakeven")}
+              <div className="row">
+                <div className="field">
+                  <label className="label" htmlFor="roasBreakeven">ROAS breakeven</label>
+                  <div className="input-suffix">
+                    <input id="roasBreakeven" type="number" step="0.1" min="0" className={cls("input big", "roasBreakeven")}
+                      value={d.roasBreakeven ?? ""} placeholder="2" autoFocus
+                      onChange={(e) => set("roasBreakeven", e.target.value === "" ? undefined : Number(e.target.value))} />
+                    <span className="suffix">×</span>
                   </div>
-                  <div className="field">
-                    <label className="label">Calculé sur un chiffre d'affaires…</label>
-                    <div className="choices" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                      <button type="button" className={`choice ${d.roasBasis !== "ht" ? "selected" : ""}`}
-                        onClick={() => set("roasBasis", "ttc")}>
-                        <span className="choice-title">TTC</span>
-                      </button>
-                      <button type="button" className={`choice ${d.roasBasis === "ht" ? "selected" : ""}`}
-                        onClick={() => set("roasBasis", "ht")}>
-                        <span className="choice-title">HT</span>
-                      </button>
-                    </div>
-                  </div>
+                  {err("roasBreakeven")}
+                  <div className="hint">Le ROAS à partir duquel vous ne perdez pas d'argent.</div>
                 </div>
-
-                {!showCalc ? (
-                  <button type="button" className="btn-link" onClick={() => setShowCalc(true)}>
-                    🧮 Je ne le connais pas — le calculer à partir de mes marges
-                  </button>
-                ) : (
-                  <div className="calc fade-in">
-                    <div className="flex" style={{ marginBottom: 12 }}>
-                      <strong>Calculateur</strong>
-                      <span className="spacer" />
-                      <button type="button" className="btn-link small" onClick={() => setShowCalc(false)}>Saisir à la main</button>
-                    </div>
-                    <div className="row-3">
-                      <NumField label="Panier moyen TTC" suffix="€" value={calc.aovTtc} onChange={(v) => set("roasCalc", { ...calc, aovTtc: v })} />
-                      <NumField label="TVA" suffix="%" value={calc.vatRate} onChange={(v) => set("roasCalc", { ...calc, vatRate: v })} />
-                      <NumField label="Coût produits HT / commande" suffix="€" value={calc.cogs} onChange={(v) => set("roasCalc", { ...calc, cogs: v })} hint="Prix d'achat / fabrication" />
-                      <NumField label="Livraison & logistique / commande" suffix="€" value={calc.shipping} onChange={(v) => set("roasCalc", { ...calc, shipping: v })} hint="Ce que vous payez, pas le client" />
-                      <NumField label="Frais de paiement" suffix="%" value={calc.paymentFeesPct} onChange={(v) => set("roasCalc", { ...calc, paymentFeesPct: v })} hint="Shopify Payments, Stripe…" />
-                      <NumField label="Autres coûts / commande" suffix="€" value={calc.otherCosts} onChange={(v) => set("roasCalc", { ...calc, otherCosts: v })} hint="Packaging, apps, retours…" />
-                    </div>
-                    {calc.aovTtc > 0 && (
-                      <div className="calc-breakdown">
-                        <span>Panier moyen HT</span><span>{fmt(calcResult.aovHt)} €</span>
-                        <span>− Coûts produits, livraison, frais, autres</span>
-                        <span>{fmt(calcResult.aovHt - calcResult.margin)} €</span>
-                        <span className="total">Marge par commande (avant pub)</span>
-                        <span className="total">{fmt(calcResult.margin)} €</span>
-                      </div>
-                    )}
-                    {calc.aovTtc > 0 && calcResult.margin <= 0 && (
-                      <div className="callout err">Avec ces chiffres, la marge par commande est négative : aucune pub ne peut être rentable. Vérifiez vos montants.</div>
-                    )}
-                    {calcResult.roasTtc && (
-                      <div className="roas-result">
-                        <span className="roas-value">{fmt(d.roasBasis === "ht" ? calcResult.roasHt! : calcResult.roasTtc)}×</span>
-                        <span className="muted small">
-                          ROAS breakeven ({d.roasBasis === "ht" ? "HT" : "TTC"}) · soit max.{" "}
-                          {fmt(calcResult.margin)} € de pub par commande
-                        </span>
-                      </div>
-                    )}
+                <div className="field">
+                  <label className="label" htmlFor="roasTarget">ROAS cible <span className="muted">(optionnel)</span></label>
+                  <div className="input-suffix">
+                    <input id="roasTarget" type="number" step="0.1" min="0" className={cls("input big", "roasTarget")}
+                      value={d.roasTarget ?? ""} placeholder="3"
+                      onChange={(e) => set("roasTarget", e.target.value === "" ? undefined : Number(e.target.value))} />
+                    <span className="suffix">×</span>
                   </div>
-                )}
-              </>
+                  {err("roasTarget")}
+                  {d.roasTarget && d.roasBreakeven && d.roasTarget < d.roasBreakeven ? (
+                    <div className="hint" style={{ color: "var(--warn)" }}>Votre cible est sous le breakeven : c'est voulu ?</div>
+                  ) : (
+                    <div className="hint">Le ROAS que vous aimeriez atteindre.</div>
+                  )}
+                </div>
+              </div>
             )}
 
-            <div className="mt-16">
-              <label className="check">
-                <input type="checkbox" checked={!!d.roasUnknown}
-                  onChange={(e) => {
-                    set("roasUnknown", e.target.checked);
-                    if (e.target.checked) setShowCalc(false);
-                  }} />
-                <span>Je ne sais pas — on en parlera ensemble au kick-off</span>
-              </label>
-            </div>
+            <label className="check mt-8">
+              <input type="checkbox" checked={!!d.roasUnknown} onChange={(e) => set("roasUnknown", e.target.checked)} />
+              <span>Je ne sais pas, on en parlera au kick-off</span>
+            </label>
           </>
         )}
 
         {/* ------------------------------------------------ CRÉAS */}
         {current === "creatives" && (
           <>
-            <div className="eyebrow">Étape 5</div>
+            <div className="eyebrow">Étape 6</div>
             <h2 className="title">Où trouver vos créas ?</h2>
             <p className="subtitle">Photos produits, vidéos, UGC, logos, charte… Collez un ou plusieurs liens.</p>
 
@@ -609,10 +661,20 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
                 {d.contactPhone ? ` · ${d.contactPhone}` : ""}
                 {d.website ? <><br />{d.website}</> : null}
               </RecapItem>
-              <RecapItem label="Shopify" onEdit={() => setStep(2)}>
+              <RecapItem label="Facturation" onEdit={() => setStep(2)}>
+                <strong>{d.billingCompany}</strong>
+                <br />
+                {d.billingAddress}, {d.billingPostalCode} {d.billingCity}, {countryLabel(d.billingCountry, d.billingCountryOther)}
+                <br />
+                Factures à {d.billingEmail}
+                {d.billingContactName ? ` (${d.billingContactName})` : ""}
+                {d.billingVatNumber ? ` · TVA ${d.billingVatNumber}` : ""}
+                {d.billingRegistrationNumber ? ` · ${d.billingRegistrationNumber}` : ""}
+              </RecapItem>
+              <RecapItem label="Shopify" onEdit={() => setStep(3)}>
                 {d.shopifyLater ? <span className="status waiting_client">À compléter plus tard</span> : <>{d.shopifyDomain} · code <strong>{d.shopifyCollabCode}</strong></>}
               </RecapItem>
-              <RecapItem label="Google Ads" onEdit={() => setStep(3)}>
+              <RecapItem label="Google Ads" onEdit={() => setStep(4)}>
                 {d.googleAdsHasAccount === "yes" ? (
                   <>Compte existant <strong>{d.googleAdsCustomerId}</strong> → invitation MCC</>
                 ) : (
@@ -624,10 +686,17 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
                   </>
                 )}
               </RecapItem>
-              <RecapItem label="ROAS breakeven" onEdit={() => setStep(4)}>
-                {d.roasUnknown ? <span className="status waiting_client">À définir ensemble</span> : <><strong>{d.roasBreakeven}×</strong> ({d.roasBasis === "ht" ? "HT" : "TTC"}){d.roasFromCalculator ? " · via calculateur" : ""}</>}
+              <RecapItem label="ROAS" onEdit={() => setStep(5)}>
+                {d.roasUnknown ? (
+                  <span className="status waiting_client">À définir ensemble</span>
+                ) : (
+                  <>
+                    Breakeven <strong>{d.roasBreakeven}×</strong>
+                    {d.roasTarget ? <> · cible <strong>{d.roasTarget}×</strong></> : null}
+                  </>
+                )}
               </RecapItem>
-              <RecapItem label="Créas" onEdit={() => setStep(5)}>
+              <RecapItem label="Créas" onEdit={() => setStep(6)}>
                 {d.creativesNone ? (
                   "Pas encore de créas"
                 ) : (
@@ -665,24 +734,6 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function fmt(n: number) {
-  return n.toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 0 });
-}
-
-function NumField({ label, suffix, value, onChange, hint }: { label: string; suffix: string; value: number; onChange: (v: number) => void; hint?: string }) {
-  return (
-    <div className="field" style={{ marginBottom: 12 }}>
-      <label className="label small">{label}</label>
-      <div className="input-suffix">
-        <input type="number" min="0" step="0.01" className="input" value={value || ""} placeholder="0"
-          onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))} />
-        <span className="suffix">{suffix}</span>
-      </div>
-      {hint && <div className="hint" style={{ marginTop: 3, fontSize: 12 }}>{hint}</div>}
     </div>
   );
 }

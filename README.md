@@ -4,21 +4,22 @@ Parcours d'onboarding en étapes pour les nouveaux clients de l'agence, et dashb
 
 ## Côté client (`/`)
 
-Un parcours en 5 étapes (~5 min), avec un brouillon sauvegardé dans le navigateur au fur et à mesure :
+Un parcours en 6 étapes (~5 min), avec un brouillon sauvegardé dans le navigateur au fur et à mesure :
 
 1. **Contact** : marque, interlocuteur, email, site.
-2. **Shopify** : domaine `.myshopify.com` (on accepte aussi l'URL de l'admin, normalisée automatiquement) et **code collaborateur** à 4 chiffres. Un guide indique où le trouver. On peut aussi choisir « plus tard ».
-3. **Google Ads**
+2. **Société & facturation** : à qui on envoie nos factures. Raison sociale, adresse, pays, n° de TVA intracom (format vérifié, recommandé hors France pour l'autoliquidation), SIREN/SIRET, email d'envoi des factures, contact compta.
+3. **Shopify** : domaine `.myshopify.com` (on accepte aussi l'URL de l'admin, normalisée automatiquement) et **code collaborateur** à 4 chiffres. Un guide indique où le trouver. On peut aussi choisir « plus tard ».
+4. **Google Ads**
    - *Compte existant* : numéro client (formaté `123-456-7890`). Une invitation part depuis le MCC.
-   - *Pas de compte* : raison sociale et **pays de la société qui paie** (la devise est pré-remplie selon le pays, avec une alerte si elle ne correspond pas), fuseau horaire et email admin. Le client est prévenu que la devise et le fuseau ne pourront plus être modifiés.
-4. **ROAS breakeven** : saisi directement (TTC ou HT), ou calculé à partir du panier moyen, de la TVA, du coût produit, de la livraison, des frais de paiement et des autres coûts. Option « je ne sais pas ».
-5. **Créas** : un ou plusieurs liens. L'outil est reconnu automatiquement (Drive, Frame.io, Dropbox, Notion…), avec une alerte pour les liens WeTransfer qui expirent. Le client confirme le partage et peut laisser des notes de marque.
+   - *Pas de compte* : raison sociale et **pays de la société qui paie** (pré-remplis depuis l'étape facturation ; la devise suit le pays, avec une alerte si elle ne correspond pas), fuseau horaire et email admin. Le client est prévenu que la devise et le fuseau ne pourront plus être modifiés.
+5. **ROAS** : ROAS breakeven et ROAS cible (optionnel), ou « je ne sais pas ».
+6. **Créas** : un ou plusieurs liens. L'outil est reconnu automatiquement (Drive, Frame.io, Dropbox, Notion…), avec une alerte pour les liens WeTransfer qui expirent. Le client confirme le partage et peut laisser des notes de marque.
 
 Après l'envoi, le client arrive sur une **page de suivi personnelle** (`/o/<id>?t=<token>`). Elle liste les actions qui restent de son côté (accepter l'accès Shopify, accepter l'invitation MCC, ajouter la facturation…). Le client peut **revenir compléter** ses réponses depuis cette page.
 
 ## Côté agence (`/admin`, protégé par mot de passe)
 
-- Une fiche par client, avec une checklist Shopify / Google Ads / ROAS / Créas. Statuts : *À faire*, *En cours*, *Attente client*, *Fait*, *Erreur*.
+- Une fiche par client, avec une checklist Facturation / Shopify / Google Ads / ROAS / Créas. Statuts : *À faire*, *En cours*, *Attente client*, *Fait*, *Erreur*.
 - Filtres : action agence, attente client, terminés.
 - Pour chaque tâche : les infos à copier en un clic (domaine, code, ID, devise…) et la marche à suivre.
 - Notes internes, lien de suivi client à copier.
@@ -61,5 +62,5 @@ Next.js 16 (App Router), React 19, TypeScript, CSS simple. Aucune dépendance ru
 | `app/api/` | Création / mise à jour / actions admin |
 | `lib/google-ads.ts` | Invitation MCC et création de compte via l'API Google Ads (REST) |
 | `lib/store.ts` | Stockage (Upstash Redis ou fichier JSON) |
-| `lib/validation.ts` | Validation, normalisation, calcul du ROAS breakeven |
+| `lib/validation.ts` | Validation et normalisation des champs |
 | `proxy.ts` | Basic auth sur `/admin` et `/api/admin` |

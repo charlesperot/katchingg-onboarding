@@ -1,17 +1,21 @@
 import "server-only";
 import { randomBytes, timingSafeEqual } from "crypto";
 import type { Onboarding, OnboardingData } from "./types";
-import { normalizeGoogleAdsId, normalizeShopifyDomain } from "./validation";
+import { normalizeGoogleAdsId, normalizeShopifyDomain, normalizeVat } from "./validation";
 import { COUNTRIES } from "./geo";
 import { runGoogleAdsAutomation } from "./google-ads";
 
 const str = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 
+const roundOrUndef = (v: unknown) => {
+  const n = num(v);
+  return n > 0 ? Math.round(n * 100) / 100 : undefined;
+};
+
 /** Ne garde que les champs connus, normalisés. */
 export function sanitize(input: Record<string, unknown>): OnboardingData {
   const links = Array.isArray(input.creativeLinks) ? input.creativeLinks : [];
-  const calc = input.roasCalc as Record<string, unknown> | undefined;
   const country = str(input.googleAdsCountry, 10);
   const tzAllowed = COUNTRIES.find((c) => c.code === country)?.timezones ?? [];
   const tz = str(input.googleAdsTimezone, 60);
@@ -32,20 +36,19 @@ export function sanitize(input: Record<string, unknown>): OnboardingData {
     googleAdsTimezone: input.googleAdsHasAccount === "no" ? (country === "OTHER" || tzAllowed.includes(tz) ? tz : tzAllowed[0]) : "",
     googleAdsBillingCompany: input.googleAdsHasAccount === "no" ? str(input.googleAdsBillingCompany, 200) : "",
     googleAdsAdminEmail: input.googleAdsHasAccount === "no" ? str(input.googleAdsAdminEmail, 200).toLowerCase() : "",
+    billingCompany: str(input.billingCompany, 200),
+    billingAddress: str(input.billingAddress, 300),
+    billingPostalCode: str(input.billingPostalCode, 20),
+    billingCity: str(input.billingCity, 120),
+    billingCountry: str(input.billingCountry, 10),
+    billingCountryOther: input.billingCountry === "OTHER" ? str(input.billingCountryOther, 80) : "",
+    billingVatNumber: normalizeVat(str(input.billingVatNumber, 30)),
+    billingRegistrationNumber: str(input.billingRegistrationNumber, 40),
+    billingEmail: str(input.billingEmail, 200).toLowerCase(),
+    billingContactName: str(input.billingContactName, 120),
     roasUnknown: !!input.roasUnknown,
-    roasBreakeven: input.roasUnknown ? undefined : Math.round(num(input.roasBreakeven) * 100) / 100,
-    roasBasis: input.roasBasis === "ht" ? "ht" : "ttc",
-    roasFromCalculator: !!input.roasFromCalculator,
-    roasCalc: calc
-      ? {
-          aovTtc: num(calc.aovTtc),
-          vatRate: num(calc.vatRate),
-          cogs: num(calc.cogs),
-          shipping: num(calc.shipping),
-          paymentFeesPct: num(calc.paymentFeesPct),
-          otherCosts: num(calc.otherCosts),
-        }
-      : undefined,
+    roasBreakeven: input.roasUnknown ? undefined : roundOrUndef(input.roasBreakeven),
+    roasTarget: input.roasUnknown ? undefined : roundOrUndef(input.roasTarget),
     creativesNone: !!input.creativesNone,
     creativesShared: !!input.creativesShared,
     creativeLinks: input.creativesNone
@@ -90,6 +93,7 @@ export async function createOnboarding(data: OnboardingData): Promise<Onboarding
     data,
     googleAdsAutomation,
     tasks: {
+      billing: "todo",
       shopify: data.shopifyLater ? "waiting_client" : "todo",
       googleAds: googleAdsTaskFrom(googleAdsAutomation),
       roas: data.roasUnknown ? "todo" : "done",
@@ -100,7 +104,7 @@ export async function createOnboarding(data: OnboardingData): Promise<Onboarding
 
 /** Le client revient compléter / corriger : on ne réinitialise que ce qui a changé. */
 export async function updateOnboarding(prev: Onboarding, data: OnboardingData): Promise<Onboarding> {
-  const o: Onboarding = { ...prev, data, tasks: { ...prev.tasks }, updatedAt: new Date().toISOString() };
+  const o: Onboarding = { ...prev, data, tasks: { ...prev.tasks, billing: prev.tasks.billing ?? "todo" }, updatedAt: new Date().toISOString() };
 
   if (shopifyChanged(prev.data, data)) o.tasks.shopify = data.shopifyLater ? "waiting_client" : "todo";
 
@@ -108,6 +112,9 @@ export async function updateOnboarding(prev: Onboarding, data: OnboardingData): 
     o.googleAdsAutomation = await runGoogleAdsAutomation(data);
     o.tasks.googleAds = googleAdsTaskFrom(o.googleAdsAutomation);
   }
+
+  const billingKeys = Object.keys(data).filter((k) => k.startsWith("billing")) as (keyof OnboardingData)[];
+  if (billingKeys.some((k) => prev.data[k] !== data[k])) o.tasks.billing = "todo";
 
   if (prev.tasks.roas !== "done" || prev.data.roasUnknown !== data.roasUnknown)
     o.tasks.roas = data.roasUnknown ? "todo" : "done";

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { deleteOnboarding, getOnboarding, saveOnboarding } from "@/lib/store";
 import type { TaskKey, TaskStatus } from "@/lib/types";
 
-const TASKS: TaskKey[] = ["shopify", "googleAds", "roas", "creatives"];
+const TASKS: TaskKey[] = ["billing", "shopify", "googleAds", "roas", "creatives"];
 const STATUSES: TaskStatus[] = ["todo", "in_progress", "done", "error", "waiting_client"];
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
