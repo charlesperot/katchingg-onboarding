@@ -311,7 +311,9 @@ export default function Wizard({ agencyName, creasShareEmail, resume }: Props) {
             )}
             <div className="row">
               <div className="field">
-                <label className="label" htmlFor="billingVatNumber">N° de TVA intracommunautaire</label>
+                <label className="label" htmlFor="billingVatNumber">
+                  N° de TVA intracommunautaire <span className="muted">(optionnel)</span>
+                </label>
                 <input id="billingVatNumber" className={cls("input", "billingVatNumber")} value={d.billingVatNumber}
                   onChange={(e) => set("billingVatNumber", e.target.value)}
                   onBlur={(e) => e.target.value && set("billingVatNumber", normalizeVat(e.target.value))}
